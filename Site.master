@@ -1,0 +1,115 @@
+<%@ Master Language="C#" AutoEventWireup="true" %>
+<!DOCTYPE html>
+<html lang="en">
+<head runat="server">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#ee6c00" />
+    <meta name="description" content="Ellis Recreation Commission - youth sports, activities, 50+ programs and community events in Ellis, Kansas." />
+    <title>Ellis Recreation Commission</title>
+    <link rel="icon" type="image/png" href="images/favicon-32x32.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" />
+    <link rel="stylesheet" href="Content/site.css" />
+    <asp:ContentPlaceHolder ID="HeadContent" runat="server" />
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to main content</a>
+
+    <div class="utility-bar">
+        <div class="wrap">
+            <ul class="utility-info">
+                <li><a href="tel:7857263718">785.726.3718</a></li>
+                <li>1204 Washington, Ellis, KS 67637</li>
+            </ul>
+            <ul class="utility-social">
+                <li><a href="https://www.facebook.com/ellisrec.org/" target="_blank" rel="noopener">Facebook</a></li>
+                <li><a href="https://www.instagram.com/ellisrecreationcommission/" target="_blank" rel="noopener">Instagram</a></li>
+            </ul>
+        </div>
+    </div>
+
+    <header class="site-header">
+        <div class="wrap">
+            <a class="brand" href="Default.aspx">
+                <img src="images/ellis_logo.jpg" alt="Ellis Rec - home" width="180" height="44" />
+            </a>
+            <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="site-nav">
+                <span class="nav-toggle-bars" aria-hidden="true"></span>
+                <span class="sr-only">Menu</span>
+            </button>
+            <nav class="site-nav" id="site-nav" aria-label="Main">
+                <ul>
+                    <li><a href="Sports.aspx">Sports</a></li>
+                    <li><a href="Activities.aspx">Activities</a></li>
+                    <li><a href="SpecialEvents.aspx">Special Events</a></li>
+                    <li><a href="Coaches.aspx">Coaches</a></li>
+                    <li><a href="ContactUs.aspx">Contact Us</a></li>
+                    <li><a href="Calendar.aspx">Calendar</a></li>
+                    <li><a href="Forms.aspx">Forms</a></li>
+                    <li class="nav-mobile-cta"><a class="btn btn-primary" href="https://www.jarvisregister.com/default.aspx?org=ellisrec" target="_blank" rel="noopener">Register / Account</a></li>
+                </ul>
+            </nav>
+            <a class="btn btn-primary btn-sm header-cta" href="https://www.jarvisregister.com/default.aspx?org=ellisrec" target="_blank" rel="noopener">Register / Account</a>
+        </div>
+    </header>
+
+    <main id="main" tabindex="-1">
+        <asp:ContentPlaceHolder ID="MainContent" runat="server" />
+    </main>
+
+    <footer class="site-footer">
+        <div class="wrap footer-top">
+            <div>
+                <a class="footer-logo" href="Default.aspx"><img src="images/ellis_logo.jpg" alt="Ellis Rec - home" width="164" height="40" /></a>
+                <address>
+                    <span>Ellis Recreation Commission</span>
+                    <span>1204 Washington, Ellis, KS 67637</span>
+                    <a href="tel:7857263718">785.726.3718</a>
+                    <a href="mailto:ellisrec@gbta.net">ellisrec@gbta.net</a>
+                </address>
+            </div>
+            <div>
+                <h2>Programs</h2>
+                <ul>
+                    <li><a href="Sports.aspx">Sports</a></li>
+                    <li><a href="Activities.aspx">Activities</a></li>
+                    <li><a href="SpecialEvents.aspx">Special Events</a></li>
+                    <li><a href="Calendar.aspx">Calendar</a></li>
+                    <li><a href="https://heyzine.com/flip-book/d5b2df77f2.html" target="_blank" rel="noopener">Program Guide</a></li>
+                </ul>
+            </div>
+            <div>
+                <h2>Get Involved</h2>
+                <ul>
+                    <li><a href="Coaches.aspx">Coaches</a></li>
+                    <li><a href="Forms.aspx">Forms</a></li>
+                    <li><a href="ContactUs.aspx">Contact Us</a></li>
+                    <li><a href="https://www.jarvisregister.com/default.aspx?org=ellisrec" target="_blank" rel="noopener">Register / Account</a></li>
+                </ul>
+            </div>
+            <div>
+                <h2>Community</h2>
+                <ul>
+                    <li><a href="http://www.usd388.com" target="_blank" rel="noopener">USD 388</a></li>
+                    <li><a href="http://www.ellis.ks.us" target="_blank" rel="noopener">City of Ellis</a></li>
+                    <li><a href="http://www.ellischamberofcommerce.com" target="_blank" rel="noopener">Ellis Chamber</a></li>
+                    <li><a href="https://www.facebook.com/ellispubliclibrary/" target="_blank" rel="noopener">Ellis Public Library</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <div class="wrap">
+                <p>&copy; <span class="js-year">2026</span> Ellis Recreation Commission. All rights reserved.</p>
+                <p>Registration powered by <a href="https://www.jarvisrec.com" target="_blank" rel="noopener">Jarvis Recreation Management Systems</a></p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
+    <script src="Scripts/programs-data.js"></script>
+    <script src="Scripts/site.js"></script>
+    <asp:ContentPlaceHolder ID="ScriptsContent" runat="server" />
+</body>
+</html>

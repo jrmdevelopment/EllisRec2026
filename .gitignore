@@ -1,0 +1,23 @@
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Build output
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+*.pdb
+
+# NuGet packages (restored on build)
+packages/
+*.nupkg
+
+# Publish output / misc
+PublishProfiles/
+*.pubxml.user
+Thumbs.db
+Desktop.ini
