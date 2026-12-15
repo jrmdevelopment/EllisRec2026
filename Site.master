@@ -1,17 +1,34 @@
 <%@ Master Language="C#" AutoEventWireup="true" %>
+
+<script runat="server">
+    // Adds ?v=<last-modified time> to site CSS/JS URLs so browsers fetch the new file whenever it changes
+    // instead of using an old cached copy.
+    protected string Versioned(string path)
+    {
+        var file = Server.MapPath("~/" + path);
+        return System.IO.File.Exists(file)
+            ? path + "?v=" + System.IO.File.GetLastWriteTimeUtc(file).Ticks.ToString("x")
+            : path;
+    }
+
+    protected void Page_Load(object sender, EventArgs e)
+    {
+        SiteCss.Href = Versioned("Content/site.css");
+    }
+</script>
 <!DOCTYPE html>
 <html lang="en">
 <head runat="server">
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#ee6c00" />
-    <meta name="description" content="Ellis Recreation Commission - youth sports, activities, 50+ programs and community events in Ellis, Kansas." />
+    <meta name="description" content="Ellis Recreation Commission - youth and adult sports, activities and community events in Ellis, Kansas." />
     <title>Ellis Recreation Commission</title>
     <link rel="icon" type="image/png" href="images/favicon-32x32.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" />
-    <link rel="stylesheet" href="Content/site.css" />
+    <link id="SiteCss" runat="server" rel="stylesheet" href="Content/site.css" />
     <asp:ContentPlaceHolder ID="HeadContent" runat="server" />
 </head>
 <body>
@@ -41,6 +58,7 @@
             </button>
             <nav class="site-nav" id="site-nav" aria-label="Main">
                 <ul>
+                    <li><a href="Default.aspx">Home</a></li>
                     <li><a href="Sports.aspx">Sports</a></li>
                     <li><a href="Activities.aspx">Activities</a></li>
                     <li><a href="SpecialEvents.aspx">Special Events</a></li>
@@ -108,8 +126,8 @@
     </footer>
 
     <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
-    <script src="Scripts/programs-data.js"></script>
-    <script src="Scripts/site.js"></script>
+    <script src="<%= Versioned("Scripts/programs-data.js") %>"></script>
+    <script src="<%= Versioned("Scripts/site.js") %>"></script>
     <asp:ContentPlaceHolder ID="ScriptsContent" runat="server" />
 </body>
 </html>

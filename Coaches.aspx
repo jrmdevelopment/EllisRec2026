@@ -7,7 +7,7 @@
             <div>
                 <span class="eyebrow">Volunteer &amp; paid coaches</span>
                 <h1>Coaches</h1>
-                <p>Thank you for coaching in Ellis. Here&apos;s everything you need: practice scheduling, the head coach incentive and our party policy.</p>
+                <p class="page-head-wide">Thank you for coaching in Ellis. Here&apos;s everything you need: practice scheduling, the head coach incentive and our party policy.</p>
             </div>
             <a class="btn btn-primary" href="https://www.jarvisregister.com/default.aspx?org=ellisrec" target="_blank" rel="noopener">Coach Application</a>
         </div>
@@ -18,8 +18,8 @@
             <section class="panel" aria-labelledby="practice-title">
                 <h2 id="practice-title" class="swoosh">Practice scheduling</h2>
                 <ol class="steps">
-                    <li>Check field or gym availability on the <a href="https://www.ellisrec.org/PracticeAvailability.aspx" target="_blank" rel="noopener">Practice Availability</a> calendar.</li>
-                    <li>If your time is open, submit a <a href="https://www.ellisrec.org/PracticeRequest.aspx" target="_blank" rel="noopener">Practice Request</a>.</li>
+                    <li>Check field or gym availability on the <a href="PracticeAvailability.aspx">Practice Availability</a> calendar.</li>
+                    <li>If your time is open, submit a <a href="PracticeRequest.aspx">Practice Request</a>.</li>
                     <li>Requests are approved first come, first served.</li>
                     <li>Your reservation isn&apos;t approved until you receive an email confirmation. It will also appear on the availability calendar.</li>
                 </ol>
@@ -54,10 +54,10 @@
             <a class="resource" href="https://opportunities.averity.com/EllisRec" target="_blank" rel="noopener">
                 <strong>Background Check</strong><span>Required for all coaches - complete online</span>
             </a>
-            <a class="resource" href="https://www.ellisrec.org/PracticeAvailability.aspx" target="_blank" rel="noopener">
+            <a class="resource" href="PracticeAvailability.aspx">
                 <strong>Practice Availability</strong><span>See open fields and gyms</span>
             </a>
-            <a class="resource" href="https://www.ellisrec.org/PracticeRequest.aspx" target="_blank" rel="noopener">
+            <a class="resource" href="PracticeRequest.aspx">
                 <strong>Practice Request</strong><span>Reserve a practice time</span>
             </a>
             <a class="resource" href="https://www.jarvisrec.com/documents/Ellis/National_Standards_for_Youth_Sports_2017.pdf" target="_blank" rel="noopener">

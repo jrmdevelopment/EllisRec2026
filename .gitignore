@@ -21,3 +21,6 @@ PublishProfiles/
 *.pubxml.user
 Thumbs.db
 Desktop.ini
+
+# API keys
+Secrets.config

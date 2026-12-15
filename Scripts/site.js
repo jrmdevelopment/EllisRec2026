@@ -91,7 +91,7 @@
         : "");
 
     return (
-      '<article class="pcard" id="' + esc(p.id) + '" data-search="' + esc((p.title + " " + p.kicker + " " + (p.chips || []).join(" ") + " " + (p.summary || "")).toLowerCase()) + '" data-open="' + (isOpen(p) ? "1" : "0") + '">' +
+      '<article class="pcard" id="' + esc(p.id) + '" data-open="' + (isOpen(p) ? "1" : "0") + '"' + (p.free ? ' data-free="1"' : "") + '>' +
         '<div class="pcard-media' + (p.img ? "" : " pcard-media--word") + '">' + media +
           '<span class="badge badge--' + status.key + '">' + esc(status.label) + "</span>" +
         "</div>" +
@@ -116,35 +116,39 @@
   function initBrowser($root) {
     var collection = $root.data("collection");
     var cats = ER.collections[collection] || [];
-    var items = ER.programs.filter(function (p) { return p.collection === collection; });
+    // data-source names a <script type="application/json"> written by ProgramBrowser.ascx from Jarvis.
+    // Those programs are all open for registration, so the "Open for registration" switch is not shown.
+    var source = $root.data("source");
+    var items = (function () { try { return JSON.parse($("#" + source).text() || "[]"); } catch (e) { return []; } })();
     var uid = "pb-" + collection;
+
+    if (source && !items.length) {
+      $root.html('<div class="wrap browser-results"><p class="muted">Nothing is open for registration right now. Check back soon or follow us on <a href="' + ER.links.facebook + '" target="_blank" rel="noopener">Facebook</a>.</p></div>');
+      return;
+    }
 
     var chips = ['<button type="button" class="chip is-active" data-cat="all" aria-pressed="true">All</button>']
       .concat(cats.map(function (c) {
-        var n = items.filter(function (p) { return p.cat === c.key; }).length;
+        var n = items.filter(function (p) { return c.flag ? p[c.key] : p.cat === c.key; }).length;
         return '<button type="button" class="chip" data-cat="' + c.key + '" aria-pressed="false">' + esc(c.label) + ' <span class="chip-count">' + n + "</span></button>";
       })).join("");
 
     var toolbar =
-      '<div class="browser-bar" role="search">' +
+      '<div class="browser-bar">' +
         '<div class="wrap browser-bar-inner">' +
-          '<div class="browser-search">' +
-            '<label class="sr-only" for="' + uid + '-q">Search programs</label>' +
-            '<input id="' + uid + '-q" type="search" placeholder="Search by name, age or grade" autocomplete="off">' +
-          "</div>" +
           '<div class="chip-row" role="group" aria-label="Filter by category">' + chips + "</div>" +
-          '<label class="toggle"><input type="checkbox" id="' + uid + '-open"><span class="toggle-track" aria-hidden="true"></span>Open for registration</label>' +
+          (source ? "" : '<label class="toggle"><input type="checkbox" id="' + uid + '-open"><span class="toggle-track" aria-hidden="true"></span>Open for registration</label>') +
         "</div>" +
       "</div>";
 
-    var sections = cats.map(function (c) {
+    var sections = cats.filter(function (c) { return !c.flag; }).map(function (c) {
       var catItems = items.filter(function (p) { return p.cat === c.key; });
       if (!catItems.length) { return ""; }
       return (
         '<section class="pgroup" data-cat="' + c.key + '" aria-labelledby="' + uid + "-" + c.key + '">' +
           '<div class="pgroup-head">' +
             '<h2 class="swoosh" id="' + uid + "-" + c.key + '">' + esc(c.label) + "</h2>" +
-            '<p class="pgroup-count"><span data-count>' + catItems.length + "</span> programs</p>" +
+            '<p class="pgroup-count"><span data-count>' + catItems.length + (catItems.length === 1 ? " program" : " programs") + "</span></p>" +
           "</div>" +
           '<div class="card-grid">' + catItems.map(renderCard).join("") + "</div>" +
         "</section>"
@@ -156,32 +160,30 @@
       '<div class="wrap browser-results">' +
         '<p class="sr-only" aria-live="polite" data-live></p>' +
         sections +
-        '<div class="browser-empty" hidden><h2>No programs match</h2><p>Try a different search, or clear the filters.</p><button type="button" class="btn btn-ghost" data-reset>Clear filters</button></div>' +
+        '<div class="browser-empty" hidden><h2>No programs match</h2><p>Try a different category, or clear the filters.</p><button type="button" class="btn btn-ghost" data-reset>Clear filters</button></div>' +
       "</div>"
     );
 
-    var $q = $root.find("#" + uid + "-q");
     var $open = $root.find("#" + uid + "-open");
     var activeCat = "all";
+    var flags = cats.filter(function (c) { return c.flag; }).map(function (c) { return c.key; });
 
     function apply() {
-      var term = $.trim($q.val()).toLowerCase();
       var onlyOpen = $open.is(":checked");
       var total = 0;
       $root.find(".pgroup").each(function () {
         var $g = $(this);
         var shown = 0;
-        var catMatch = activeCat === "all" || $g.data("cat") === activeCat;
+        var flag = flags.indexOf(activeCat) !== -1;
+        var catMatch = flag || activeCat === "all" || $g.data("cat") === activeCat;
         $g.find(".pcard").each(function () {
           var $c = $(this);
-          var ok = catMatch &&
-            (!term || $c.attr("data-search").indexOf(term) !== -1) &&
-            (!onlyOpen || $c.attr("data-open") === "1");
+          var ok = catMatch && (!onlyOpen || $c.attr("data-open") === "1") && (!flag || $c.attr("data-" + activeCat) === "1");
           $c.prop("hidden", !ok);
           if (ok) { shown++; }
         });
         $g.prop("hidden", shown === 0);
-        $g.find("[data-count]").text(shown);
+        $g.find("[data-count]").text(shown + (shown === 1 ? " program" : " programs"));
         total += shown;
       });
       $root.find(".browser-empty").prop("hidden", total !== 0);
@@ -194,10 +196,8 @@
       $(this).addClass("is-active").attr("aria-pressed", "true");
       apply();
     });
-    $q.on("input", apply);
     $open.on("change", apply);
     $root.on("click", "[data-reset]", function () {
-      $q.val("");
       $open.prop("checked", false);
       $root.find('.chip[data-cat="all"]').trigger("click");
     });
@@ -211,37 +211,8 @@
     }
   }
 
-  /* ------------------------------------------------- home blocks ---- */
-  function initOpenNow($root) {
-    var open = ER.programs.filter(isOpen).sort(function (a, b) {
-      var da = parseDate(a.deadline) || parseDate(a.end) || new Date(2100, 0, 1);
-      var db = parseDate(b.deadline) || parseDate(b.end) || new Date(2100, 0, 1);
-      return da - db;
-    }).slice(0, 8);
-    if (!open.length) {
-      $root.html('<p class="muted">Nothing is open for registration right now. Check back soon or follow us on Facebook.</p>');
-      return;
-    }
-    $root.html(open.map(renderCard).join(""));
-  }
-
-  function allEvents() {
-    var list = [];
-    ER.programs.forEach(function (p) {
-      (p.calendar || []).forEach(function (e) {
-        list.push({ date: e.date, title: e.title || p.title, time: e.time, where: e.where, collection: p.collection, id: p.id, type: p.collection });
-      });
-      if (p.deadline) {
-        list.push({ date: p.deadline, title: p.title + " - registration deadline", collection: p.collection, id: p.id, type: "deadline" });
-      }
-    });
-    return list.sort(function (a, b) {
-      return a.date < b.date ? -1 : a.date > b.date ? 1 : (a.time || "").localeCompare(b.time || "");
-    });
-  }
-
-  var PAGE_FOR = { sports: "Sports.aspx", activities: "Activities.aspx", events: "SpecialEvents.aspx" };
-  var TYPE_LABEL = { sports: "Sports", activities: "Activities", events: "Special Events", deadline: "Deadline" };
+  var TYPE_LABEL = { game: "Game", practice: "Practice", "class": "Class", reserved: "Reserved", deadline: "Deadline" };
+  var TYPE_FILTER = { game: "Games", practice: "Practices", "class": "Classes", reserved: "Reserved", deadline: "Deadlines" };
 
   function eventRow(e) {
     var d = parseDate(e.date);
@@ -249,7 +220,7 @@
       '<li class="agenda-item agenda-item--' + e.type + '">' +
         '<time class="agenda-date" datetime="' + e.date + '"><span>' + MON[d.getMonth()] + "</span><strong>" + d.getDate() + "</strong></time>" +
         '<div class="agenda-text">' +
-          '<a href="' + PAGE_FOR[e.collection] + "#" + e.id + '">' + esc(e.title) + "</a>" +
+          "<strong>" + esc(e.title) + "</strong>" +
           '<p>' + esc(DAYS[d.getDay()]) + (e.time ? " &middot; " + esc(e.time) : "") + (e.where ? " &middot; " + esc(e.where) : "") + "</p>" +
         "</div>" +
         '<span class="agenda-tag">' + TYPE_LABEL[e.type] + "</span>" +
@@ -257,25 +228,17 @@
     );
   }
 
-  function initUpcoming($root) {
-    var limit = +$root.data("limit") || 5;
-    var seen = {};
-    var upcoming = allEvents().filter(function (e) {
-      if (parseDate(e.date) < today) { return false; }
-      var key = e.id + e.type;
-      if (e.id === "pinochle" && seen[key]) { return false; }
-      seen[key] = true;
-      return true;
-    }).slice(0, limit);
-    $root.html(upcoming.length ? upcoming.map(eventRow).join("") : '<li class="muted">No upcoming dates posted yet.</li>');
-  }
-
   /* ---------------------------------------------------- calendar ---- */
   function initCalendar($root) {
-    var events = allEvents();
+    // data-source names a <script type="application/json"> written by Calendar.aspx, sorted by start time.
+    var events = [];
+    try { events = JSON.parse($("#" + $root.data("source")).text() || "[]"); } catch (e) { events = []; }
     var view = new Date(today.getFullYear(), today.getMonth(), 1);
     var selected = toIso(today);
     var hiddenTypes = {};
+    // Optional: data-types = filters to offer; data-peek = event field shown in each day square.
+    var types = $root.data("types") ? $root.data("types").split(",") : Object.keys(TYPE_FILTER);
+    var peek = $root.data("peek") || "title";
 
     $root.html(
       '<div class="cal">' +
@@ -287,8 +250,8 @@
             '<button type="button" class="btn btn-ghost btn-sm" data-today>Today</button>' +
           "</div>" +
           '<div class="chip-row cal-legend" role="group" aria-label="Show on calendar">' +
-            ["sports", "activities", "events", "deadline"].map(function (t) {
-              return '<button type="button" class="chip is-active chip--' + t + '" data-type="' + t + '" aria-pressed="true"><span class="dot" aria-hidden="true"></span>' + TYPE_LABEL[t] + "</button>";
+            types.map(function (t) {
+              return '<button type="button" class="chip is-active chip--' + t + '" data-type="' + t + '" aria-pressed="true"><span class="dot" aria-hidden="true"></span>' + TYPE_FILTER[t] + "</button>";
             }).join("") +
           "</div>" +
           '<table class="cal-grid"><thead><tr>' + DAYS.map(function (d) { return '<th scope="col">' + d + "</th>"; }).join("") + "</tr></thead><tbody></tbody></table>" +
@@ -326,7 +289,7 @@
         html += '<td><button type="button" class="' + cls.join(" ") + '" data-date="' + iso + '" aria-label="' + label + '"' + (iso === selected ? ' aria-current="date"' : "") + '>' +
           '<span class="cal-num">' + day + "</span>" +
           '<span class="cal-dots" aria-hidden="true">' + dots + "</span>" +
-          (dayEvents.length ? '<span class="cal-peek" aria-hidden="true">' + esc(dayEvents[0].title) + "</span>" : "") +
+          (dayEvents.length ? '<span class="cal-peek" aria-hidden="true">' + esc(dayEvents[0][peek]) + "</span>" : "") +
           "</button></td>";
       }
       while (cell % 7 !== 0) { html += '<td class="cal-empty"></td>'; cell++; }
@@ -371,45 +334,70 @@
     draw();
   }
 
-  /* ------------------------------------------------------- forms ---- */
-  function initForms($root) {
-    $root.html(ER.forms.map(function (g) {
-      return (
-        '<section class="form-group">' +
-          '<h2 class="swoosh">' + esc(g.group) + "</h2>" +
-          '<ul class="form-list">' + g.items.map(function (f) {
-            return (
-              "<li>" +
-                '<a href="' + ER.doc(f.file) + '" target="_blank" rel="noopener">' +
-                  '<span class="form-icon" aria-hidden="true">PDF</span>' +
-                  '<span class="form-text"><strong>' + esc(f.title) + "</strong>" + (f.note ? "<small>" + esc(f.note) + "</small>" : "") + "</span>" +
-                  '<span class="form-go" aria-hidden="true">&#8599;</span>' +
-                  '<span class="sr-only"> (PDF, opens in a new tab)</span>' +
-                "</a>" +
-              "</li>"
-            );
-          }).join("") + "</ul>" +
-        "</section>"
-      );
-    }).join(""));
-  }
+  /* ------------------------------------------- hero slideshow ---- */
+  function initSlideshow($root) {
+    var $slides = $root.children(".hero-img");
+    var count = $slides.length;
+    if (count < 2) { return; }
+    var interval = +$root.data("interval") || 6000;
+    var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var current = 0;
+    var timer = null;
+    var paused = reduceMotion; // don't auto-rotate for people who ask for less motion
+    var hovering = false;
 
-  /* --------------------------------------- email-composer forms ---- */
-  function initMailForm($form) {
-    $form.on("submit", function (e) {
-      e.preventDefault();
-      var form = this;
-      if (!form.checkValidity()) { form.reportValidity(); return; }
-      var to = $form.data("mailto");
-      var subject = $form.data("subject") || "Website message";
-      var body = $form.find("[name]").map(function () {
-        var $f = $(this);
-        var label = $.trim($form.find('label[for="' + this.id + '"]').text()) || this.name;
-        return label + ": " + $f.val();
-      }).get().join("\n");
-      window.location.href = "mailto:" + to + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
-      $form.find("[data-status]").text("Your email app should open with the message filled in. If it doesn't, email " + to + " or call 785-726-3718.");
+    var dots = $slides.map(function (i) {
+      return '<button type="button" aria-label="Show photo ' + (i + 1) + " of " + count + '"' + (i === 0 ? ' aria-current="true"' : "") + "></button>";
+    }).get().join("");
+
+    var $controls = $(
+      '<div class="hero-controls">' +
+        '<button type="button" data-step="-1" aria-label="Previous photo">&#8249;</button>' +
+        '<button type="button" data-pause></button>' +
+        '<div class="hero-dots">' + dots + "</div>" +
+        '<button type="button" data-step="1" aria-label="Next photo">&#8250;</button>' +
+      "</div>"
+    );
+    $root.after($controls);
+    var $dots = $controls.find(".hero-dots button");
+    var $pause = $controls.find("[data-pause]");
+
+    $slides.each(function (i) {
+      $(this).attr("aria-hidden", i === 0 ? null : "true");
     });
+
+    function show(i) {
+      current = (i + count) % count;
+      $slides.removeClass("is-active").attr("aria-hidden", "true");
+      $slides.eq(current).addClass("is-active").removeAttr("aria-hidden");
+      $dots.removeAttr("aria-current").eq(current).attr("aria-current", "true");
+    }
+
+    function stop() { clearInterval(timer); timer = null; }
+    function start() {
+      stop();
+      if (!paused && !hovering && !document.hidden) {
+        timer = setInterval(function () { show(current + 1); }, interval);
+      }
+    }
+    function drawPause() {
+      $pause.html(paused ? "&#9654;" : "&#10074;&#10074;")
+        .attr("aria-label", paused ? "Play slideshow" : "Pause slideshow");
+    }
+
+    $controls.on("click", "[data-step]", function () { show(current + +$(this).data("step")); start(); });
+    $dots.on("click", function () { show($dots.index(this)); start(); });
+    $pause.on("click", function () { paused = !paused; drawPause(); start(); });
+
+    // pause while the pointer is over the hero (like the old site), or keyboard focus is in the controls
+    $root.parent().on("mouseenter", function () { hovering = true; stop(); })
+      .on("mouseleave", function () { hovering = false; start(); });
+    $controls.on("focusin", function () { hovering = true; stop(); })
+      .on("focusout", function () { hovering = false; start(); });
+    $(document).on("visibilitychange", start);
+
+    drawPause();
+    start();
   }
 
   /* -------------------------------------------------- navigation ---- */
@@ -439,11 +427,10 @@
 
   $(function () {
     initNav();
+    // Form results arrive with a page reload; moving focus to the message makes screen readers read it.
+    $(".form-message").first().attr("tabindex", "-1").trigger("focus");
+    $("[data-slideshow]").each(function () { initSlideshow($(this)); });
     $(".program-browser").each(function () { initBrowser($(this)); });
-    $("[data-render='open-now']").each(function () { initOpenNow($(this)); });
-    $("[data-render='upcoming']").each(function () { initUpcoming($(this)); });
     $("[data-render='calendar']").each(function () { initCalendar($(this)); });
-    $("[data-render='forms']").each(function () { initForms($(this)); });
-    $("form[data-mailto]").each(function () { initMailForm($(this)); });
   });
 })(jQuery, window.ER);
