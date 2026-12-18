@@ -8,21 +8,28 @@
     // Program browser for Sports.aspx and Activities.aspx.
     // Lists seasons (dbo.Season) currently open for registration whose activity category has the given
     // ActivityCategory.ActivityType ('L' = sports/leagues, 'A' = activities).
-    // ProgramType 'Youth' or 'Both' -> Youth chip, 'Adult' -> Adult chip. Activities also have:
-    //   50+  - category "Senior Programs", or an age or name such as "50+" or "55 & Older" (see IsSenior)
+    // Sports: ProgramType 'Youth' or 'Both' -> Youth chip, 'Adult' -> Adult chip.
+    // Activities (see Category):
+    //   50+   - ActivityCategoryKey 483 (any ProgramType)
+    //   Adult - ActivityCategoryKey 478 and ProgramType 'Adult'
+    //   Youth - ProgramType 'Youth' or 'Both', in any category but 483 and 478
+    //           (an 'Adult' program in another category is not listed)
     //   Free - cost starts with "Free", or is blank and every fee is zero (see IsFree). A free program
     //          stays in its Youth, Adult or 50+ group as well.
+    // FreeEvents="true" also adds special events (dbo.SpecialEventConfigure) that have a free item; their cards
+    // show only under the Free chip, above the programs (see FreeEventSql).
     // Rows are written to the page as JSON and drawn by the program browser in Scripts/site.js.
     //
     // Usage: <uc:ProgramBrowser runat="server" ActivityType="L" Collection="sports" />
 
     public string ActivityType { get; set; }   // ActivityCategory.ActivityType to show
     public string Collection { get; set; }     // key in ER.collections (Scripts/programs-data.js)
+    public bool FreeEvents { get; set; }       // add free special events (Activities page)
 
     const string SeasonSql = @"
         SELECT s.SeasonKey, s.ProgramName, s.ProgramType, s.ProgramDescription, s.RegistrationEnd,
                s.DateInformation, s.CostInformation, s.AgeRequirementText, s.ProgramLocation, s.ProgramCardPicture,
-               ac.ActivityCategory,
+               ac.ActivityCategory, s.ActivityCategoryKey,
                (SELECT MAX(ISNULL(l.PlayerFee, 0) + ISNULL(l.MemberFee, 0) + ISNULL(l.NonmemberFee, 0) + ISNULL(l.TeamFee, 0))
                 FROM dbo.League l WHERE l.SeasonKey = s.SeasonKey) AS HighestFee
         FROM dbo.Season s
@@ -35,13 +42,52 @@
           AND CAST(s.RegistrationEnd AS date) >= CAST(GETDATE() AS date)
         ORDER BY s.RegistrationEnd, s.ProgramName";
 
+    // Same events as SpecialEvents.aspx (active, not ended), but only those with an active item that costs $0
+    // for members and nonmembers (a blank price counts as $0). Never read dbo.SpecialEvent (sign-ups).
+    const string FreeEventSql = @"
+        SELECT c.SpecialEventConfigureKey, c.EventName, c.EventDescription, c.EventStartDate, c.EventEndDate, c.ProgramCardPicture
+        FROM dbo.SpecialEventConfigure c
+        WHERE c.OrganizationKey = @OrganizationKey
+          AND c.EventStatus = 'A'
+          AND CAST(c.EventEndDate AS date) >= CAST(GETDATE() AS date)
+          AND EXISTS (SELECT 1 FROM dbo.SpecialEventItem i
+                      WHERE i.SpecialEventConfigureKey = c.SpecialEventConfigureKey
+                        AND i.EventItemStatus = 'A'
+                        AND ISNULL(i.EventItemPrice, 0) = 0
+                        AND ISNULL(i.EventItemPriceNon, 0) = 0)
+        ORDER BY c.EventStartDate, c.EventName";
+
     protected string ProgramsJson = "[]";
     protected string DataId { get { return Collection + "-data"; } }
 
     protected void Page_Load(object sender, EventArgs e)
     {
         var programs = new List<object>();
-        foreach (DataRow r in LoadSeasons().Rows)
+        if (FreeEvents)
+        {
+            foreach (DataRow r in Load(FreeEventSql).Rows)
+            {
+                var start = (DateTime)r["EventStartDate"];
+                var end = (DateTime)r["EventEndDate"];
+                programs.Add(new Dictionary<string, object> {
+                    { "id", "event-" + r["SpecialEventConfigureKey"] },
+                    { "collection", Collection },
+                    { "cat", "event" },          // its own group, shown only under the Free chip
+                    { "kind", "event" },
+                    { "free", true },
+                    { "kicker", "Special Event" },
+                    { "title", Text(r["EventName"]) },
+                    { "summary", Text(r["EventDescription"]) },
+                    { "fee", "Free" },
+                    { "opens", start.ToString("yyyy-MM-dd") },
+                    { "deadline", end.ToString("yyyy-MM-dd") },
+                    { "facts", new List<string[]> { new[] { "Sign-up", start.ToString("MMM d, yyyy") + " - " + end.ToString("MMM d, yyyy") } } },
+                    { "registerUrl", "https://www.jarvisregister.com/specialevents/specialevent.aspx?org=ellisrec" },
+                    { "img", PictureUrl(r["ProgramCardPicture"]) }   // "" = no picture (card shows "Special Event")
+                });
+            }
+        }
+        foreach (DataRow r in Load(SeasonSql).Rows)
         {
             var facts = new List<string[]>();
             AddFact(facts, "Dates", r["DateInformation"]);
@@ -49,8 +95,8 @@
             var ages = Text(r["AgeRequirementText"]);
             var cost = Text(r["CostInformation"]);
             var free = IsFree(cost, r["HighestFee"]);
-            var cat = ActivityType == "A" && IsSenior(r) ? "senior"
-                : Text(r["ProgramType"]) == "Adult" ? "adult" : "youth";
+            var cat = Category(r);
+            if (cat == null) { continue; }
 
             programs.Add(new Dictionary<string, object> {
                 { "id", "season-" + r["SeasonKey"] },
@@ -71,11 +117,21 @@
         ProgramsJson = new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(programs);
     }
 
-    static bool IsSenior(DataRow r)
+    // Activities: the 50+ and Adult groups are each exactly one activity category, and programs in
+    // those categories never show in any other group.
+    const int SeniorCategoryKey = 483;
+    const int AdultCategoryKey = 478;
+
+    // The filter group ("youth", "adult" or "senior") for a season, or null to leave it off the page.
+    string Category(DataRow r)
     {
-        return Text(r["ActivityCategory"]).StartsWith("Senior", StringComparison.OrdinalIgnoreCase)
-            || Regex.IsMatch(Text(r["AgeRequirementText"]) + " | " + Text(r["ProgramName"]),
-                @"\b[56]\d\s*(\+|(years?|yrs?\.?)?\s*(old)?\s*(&|and|or)\s*(older|over|up)\b)|\bsenior citizens?\b", RegexOptions.IgnoreCase);
+        var programType = Text(r["ProgramType"]);
+        if (ActivityType != "A") { return programType == "Adult" ? "adult" : "youth"; }   // Sports
+
+        var key = Convert.ToInt32(r["ActivityCategoryKey"]);
+        if (key == SeniorCategoryKey) { return "senior"; }   // every program in 483, whatever its ProgramType
+        if (key == AdultCategoryKey) { return programType == "Adult" ? "adult" : null; }
+        return programType == "Youth" || programType == "Both" ? "youth" : null;   // an Adult program in another category is not listed
     }
 
     // highestFee is null when the program has no leagues (sessions) set up yet, so its cost is unknown.
@@ -86,7 +142,8 @@
             && !Regex.IsMatch(cost, @"\$\s*[1-9]");   // "Free for members, $5 for others" is not free
     }
 
-    DataTable LoadSeasons()
+    // Returns an empty table if the database can't be reached, so the page still renders.
+    DataTable Load(string sql)
     {
         var table = new DataTable();
         var cs = ConfigurationManager.ConnectionStrings["EllisRec"];
@@ -96,7 +153,7 @@
         try
         {
             using (var conn = new SqlConnection(cs.ConnectionString))
-            using (var cmd = new SqlCommand(SeasonSql, conn))
+            using (var cmd = new SqlCommand(sql, conn))
             using (var da = new SqlDataAdapter(cmd))
             {
                 cmd.Parameters.Add("@OrganizationKey", SqlDbType.Int).Value = orgKey;

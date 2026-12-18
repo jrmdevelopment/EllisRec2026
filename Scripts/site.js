@@ -67,7 +67,7 @@
     var status = getStatus(p);
     var deadline = parseDate(p.deadline);
     var facts = (p.facts || []).slice();
-    if (deadline && !facts.some(function (f) { return f[0] === "Deadline"; })) {
+    if (deadline && p.kind !== "event" && !facts.some(function (f) { return f[0] === "Deadline"; })) {
       facts.unshift(["Deadline", shortDate(deadline) + ", " + deadline.getFullYear()]);
     }
 
@@ -85,7 +85,7 @@
 
     var canRegister = p.register !== false && (status.key === "open" || status.key === "closing");
     var action = canRegister
-      ? '<a class="btn btn-primary btn-sm" href="' + ER.links.register + '" target="_blank" rel="noopener">Register<span class="sr-only"> for ' + esc(p.title) + "</span></a>"
+      ? '<a class="btn btn-primary btn-sm" href="' + esc(p.registerUrl || ER.links.register) + '" target="_blank" rel="noopener">Register<span class="sr-only"> for ' + esc(p.title) + "</span></a>"
       : (p.links && p.links.length
         ? '<a class="btn btn-ghost btn-sm" href="' + esc(p.links[0].url) + '" target="_blank" rel="noopener">' + (p.register === false && status.key !== "closed" ? "View form" : "Details") + '<span class="sr-only"> for ' + esc(p.title) + "</span></a>"
         : "");
@@ -128,9 +128,11 @@
     }
 
     var chips = ['<button type="button" class="chip is-active" data-cat="all" aria-pressed="true">All</button>']
-      .concat(cats.map(function (c) {
+      .concat(cats.filter(function (c) { return !c.only; }).map(function (c) {
         var n = items.filter(function (p) { return c.flag ? p[c.key] : p.cat === c.key; }).length;
-        return '<button type="button" class="chip" data-cat="' + c.key + '" aria-pressed="false">' + esc(c.label) + ' <span class="chip-count">' + n + "</span></button>";
+        // noCount: no number on the chip (50+ and Free also have Jarvis web text, so cards are not the whole story)
+        return '<button type="button" class="chip" data-cat="' + c.key + '" aria-pressed="false">' + esc(c.label) +
+          (c.noCount ? "" : ' <span class="chip-count">' + n + "</span>") + "</button>";
       })).join("");
 
     var toolbar =
@@ -144,11 +146,13 @@
     var sections = cats.filter(function (c) { return !c.flag; }).map(function (c) {
       var catItems = items.filter(function (p) { return p.cat === c.key; });
       if (!catItems.length) { return ""; }
+      var noun = c.noun || "program";
       return (
-        '<section class="pgroup" data-cat="' + c.key + '" aria-labelledby="' + uid + "-" + c.key + '">' +
+        '<section class="pgroup" data-cat="' + c.key + '"' + (c.only ? ' data-only="' + c.only + '" hidden' : "") +
+          ' data-noun="' + noun + '" aria-labelledby="' + uid + "-" + c.key + '">' +
           '<div class="pgroup-head">' +
             '<h2 class="swoosh" id="' + uid + "-" + c.key + '">' + esc(c.label) + "</h2>" +
-            '<p class="pgroup-count"><span data-count>' + catItems.length + (catItems.length === 1 ? " program" : " programs") + "</span></p>" +
+            '<p class="pgroup-count"><span data-count>' + catItems.length + " " + noun + (catItems.length === 1 ? "" : "s") + "</span></p>" +
           "</div>" +
           '<div class="card-grid">' + catItems.map(renderCard).join("") + "</div>" +
         "</section>"
@@ -175,7 +179,8 @@
         var $g = $(this);
         var shown = 0;
         var flag = flags.indexOf(activeCat) !== -1;
-        var catMatch = flag || activeCat === "all" || $g.data("cat") === activeCat;
+        var only = $g.attr("data-only");
+        var catMatch = only ? activeCat === only : (flag || activeCat === "all" || $g.data("cat") === activeCat);
         $g.find(".pcard").each(function () {
           var $c = $(this);
           var ok = catMatch && (!onlyOpen || $c.attr("data-open") === "1") && (!flag || $c.attr("data-" + activeCat) === "1");
@@ -183,10 +188,15 @@
           if (ok) { shown++; }
         });
         $g.prop("hidden", shown === 0);
-        $g.find("[data-count]").text(shown + (shown === 1 ? " program" : " programs"));
+        $g.find("[data-count]").text(shown + " " + $g.attr("data-noun") + (shown === 1 ? "" : "s"));
         total += shown;
       });
-      $root.find(".browser-empty").prop("hidden", total !== 0);
+      // Jarvis web text sections next to the browser (Activities.aspx data-chip-text) show only under their chip,
+      // after its cards. A chip with web text never shows "No programs match".
+      var $text = $root.siblings("[data-chip-text]");
+      $text.each(function () { $(this).prop("hidden", $(this).attr("data-chip-text") !== activeCat); });
+      var hasText = $text.filter('[data-chip-text="' + activeCat + '"]').length > 0;
+      $root.find(".browser-empty").prop("hidden", total !== 0 || hasText);
       $root.find("[data-live]").text(total + (total === 1 ? " program" : " programs") + " shown");
     }
 
@@ -430,6 +440,13 @@
     // Form results arrive with a page reload; moving focus to the message makes screen readers read it.
     $(".form-message").first().attr("tabindex", "-1").trigger("focus");
     $("[data-slideshow]").each(function () { initSlideshow($(this)); });
+    // Practice Availability: show the schedule as soon as a field or gym is picked. The button stays in the
+    // page for browsers without script, and is hidden here.
+    $(".facility-picker").each(function () {
+      var $form = $(this);
+      $form.find("button[type=submit]").prop("hidden", true);
+      $form.find("select").on("change", function () { $form.trigger("submit"); });
+    });
     $(".program-browser").each(function () { initBrowser($(this)); });
     $("[data-render='calendar']").each(function () { initCalendar($(this)); });
   });

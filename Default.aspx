@@ -248,8 +248,8 @@
                 <li><a class="tile" href="Sports.aspx"><img src="images/basketball.jpg" alt="" /><span>Sports<small>Leagues, clinics &amp; camps</small></span></a></li>
                 <li><a class="tile" href="Activities.aspx"><img src="images/crafts.jpg" alt="" /><span>Activities<small>Youth &amp; adult</small></span></a></li>
                 <li><a class="tile" href="SpecialEvents.aspx"><img src="images/polar-express.jpg" alt="" /><span>Special Events<small>Holiday &amp; community</small></span></a></li>
-                <li><a class="tile" href="Calendar.aspx"><img src="images/5.jpg" alt="" /><span>Calendar<small>Dates &amp; deadlines</small></span></a></li>
-                <li><a class="tile" href="Forms.aspx"><img src="images/vb-camp.jpg" alt="" /><span>Forms<small>Physicals, waivers &amp; more</small></span></a></li>
+                <li><a class="tile" href="Calendar.aspx"><img src="images/tile-calendar.svg" alt="" /><span>Calendar<small>Dates &amp; deadlines</small></span></a></li>
+                <li><a class="tile" href="Forms.aspx"><img src="images/tile-forms.svg" alt="" /><span>Forms<small>Physicals, waivers &amp; more</small></span></a></li>
             </ul>
         </div>
     </nav>

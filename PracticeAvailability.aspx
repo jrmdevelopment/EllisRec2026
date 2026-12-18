@@ -2,6 +2,7 @@
 <%@ Import Namespace="System.Data" %>
 <%@ Import Namespace="System.Data.SqlClient" %>
 <%@ Import Namespace="System.Configuration" %>
+<%@ Import Namespace="System.Linq" %>
 
 <script runat="server">
     // What is already scheduled at each field and gym, so coaches can find an open practice time.
@@ -9,9 +10,11 @@
     //   web_rentalsshowonwebsite    - the organization's active facilities marked "show on website"
     //   web_resvapprovedbyfacility  - practices, classes, reservations and upcoming games for one facility
     // The facility is picked with ?facility=<FacilitySpaceKey>; the first one is shown by default.
+    // ?facility=all shows every facility in the list, each event labeled with its facility name.
     // Rows are written to the page as JSON and drawn by the calendar in Scripts/site.js.
     protected string EventsJson = "[]";
     protected int SelectedFacility;
+    protected bool ShowAll;
 
     protected void Page_Load(object sender, EventArgs e)
     {
@@ -28,11 +31,12 @@
                 var key = Convert.ToInt32(r["FacilitySpaceKey"]);
                 if (SelectedFacility == 0 || key == requested) { SelectedFacility = key; }
             }
+            ShowAll = SelectedFacility != 0 && string.Equals(Request.QueryString["facility"], "all", StringComparison.OrdinalIgnoreCase);
             FacilityOptions.DataSource = facilities;
             FacilityOptions.DataBind();
             NoFacilities.Visible = SelectedFacility == 0;
             Schedule.Visible = SelectedFacility != 0;
-            if (SelectedFacility != 0) { LoadSchedule(orgKey); }
+            if (SelectedFacility != 0) { LoadSchedule(orgKey, facilities); }
         }
         catch (Exception ex)
         {
@@ -43,25 +47,33 @@
         }
     }
 
-    void LoadSchedule(int orgKey)
+    void LoadSchedule(int orgKey, DataTable facilities)
     {
-        var rows = Proc("dbo.web_resvapprovedbyfacility",
-            new SqlParameter("@OrganizationKey", orgKey), new SqlParameter("@FacilityKey", SelectedFacility));
-        var events = new List<object>();
+        var found = new List<KeyValuePair<DateTime, Dictionary<string, object>>>();
         var from = DateTime.Today.AddYears(-1);   // the procedure returns every past reservation
-        foreach (DataRow r in rows.Select("", "StartTimeOfEvent"))
+        foreach (DataRow f in facilities.Rows)
         {
-            var start = (DateTime)r["StartTimeOfEvent"];
-            if (start < from) { continue; }
-            string type, title;
-            Describe(r, out type, out title);
-            events.Add(new Dictionary<string, object> {
-                { "date", start.ToString("yyyy-MM-dd") },
-                { "time", TimeRange(start, r["EndTimeOfEvent"]) },
-                { "title", title },
-                { "type", type }
-            });
+            var key = Convert.ToInt32(f["FacilitySpaceKey"]);
+            if (!ShowAll && key != SelectedFacility) { continue; }
+            var rows = Proc("dbo.web_resvapprovedbyfacility",
+                new SqlParameter("@OrganizationKey", orgKey), new SqlParameter("@FacilityKey", key));
+            foreach (DataRow r in rows.Rows)
+            {
+                var start = (DateTime)r["StartTimeOfEvent"];
+                if (start < from) { continue; }
+                string type, title;
+                Describe(r, out type, out title);
+                var item = new Dictionary<string, object> {
+                    { "date", start.ToString("yyyy-MM-dd") },
+                    { "time", TimeRange(start, r["EndTimeOfEvent"]) },
+                    { "title", title },
+                    { "type", type }
+                };
+                if (ShowAll) { item["where"] = Text(f["FacilityName"]); }
+                found.Add(new KeyValuePair<DateTime, Dictionary<string, object>>(start, item));
+            }
         }
+        var events = found.OrderBy(x => x.Key).Select(x => x.Value).ToList();
         // JavaScriptSerializer escapes angle brackets and ampersands, so the JSON is safe inside a <script> element.
         EventsJson = new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(events);
     }
@@ -149,9 +161,10 @@
                 <div class="field">
                     <label for="facility">Field or gym</label>
                     <select id="facility" name="facility">
+                        <option value="all"<%= ShowAll ? " selected=\"selected\"" : "" %>>All Fields and Gyms</option>
                         <asp:Repeater ID="FacilityOptions" runat="server">
                             <ItemTemplate>
-                                <option value="<%# Eval("FacilitySpaceKey") %>"<%# Convert.ToInt32(Eval("FacilitySpaceKey")) == SelectedFacility ? " selected=\"selected\"" : "" %>><%#: Eval("FacilityName") %></option>
+                                <option value="<%# Eval("FacilitySpaceKey") %>"<%# !ShowAll && Convert.ToInt32(Eval("FacilitySpaceKey")) == SelectedFacility ? " selected=\"selected\"" : "" %>><%#: Eval("FacilityName") %></option>
                             </ItemTemplate>
                         </asp:Repeater>
                     </select>

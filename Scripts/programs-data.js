@@ -15,17 +15,19 @@ ER.links = {
 };
 
 // key: the program's "cat" from ProgramBrowser.ascx. "flag" buttons filter on a program property
-// (true/false) instead of being a group of their own.
+// (true/false) instead of being a group of their own. A group with "only" has no button of its own and
+// is shown only while that flag button is picked (free special events, under "Free").
 ER.collections = {
   sports: [
     { key: "youth", label: "Youth" },
     { key: "adult", label: "Adult" }
   ],
   activities: [
+    { key: "event", label: "Free Special Events", only: "free", noun: "event" },
     { key: "youth", label: "Youth" },
     { key: "adult", label: "Adult" },
-    { key: "senior", label: "50+" },
-    { key: "free", label: "Free", flag: true }
+    { key: "senior", label: "50+", noCount: true },
+    { key: "free", label: "Free", flag: true, noCount: true }
   ]
 };
 
